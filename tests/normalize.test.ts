@@ -57,6 +57,15 @@ describe('проверка ответа модели', () => {
     expect(guardExtraction(ex({ deadline_date: '2026-12-25' }), 'x', today).data.deadline_date).toBe('2026-12-25');
   });
 
+  it('убирает прошедшую дату, которую модель перенесла на следующий год', () => {
+    const date = (deadline_date: string, text: string) => guardExtraction(ex({ deadline_date }), text, today).data.deadline_date;
+    expect(date('2027-12-10', 'Нужны 3 пачки бумаги к 10 декабря')).toBeNull();
+    expect(date('2027-12-10', 'Поставка к 10.12.2027')).toBe('2027-12-10');
+    expect(date('2027-12-10', 'к 10 декабря 2027 года')).toBe('2027-12-10');
+    expect(date('2027-11-30', 'к концу ноября следующего года')).toBe('2027-11-30');
+    expect(date('2027-01-15', 'к 15 января')).toBe('2027-01-15');
+  });
+
   it('битый уточняющий вопрос модели не доходит до клиента', () => {
     // оба текста — настоящие ответы gemini-3.5-flash-lite из прогона eval
     const glued =

@@ -246,7 +246,7 @@ async function main() {
     const ran = new Date(results.map((r) => r.ranAt).sort()[0] ?? Date.now());
     const used = results.find((r) => r.model)?.model ?? model;
     fs.writeFileSync(resultsPath, results.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    fs.writeFileSync(reportPath, report(results, used, ran));
+    fs.writeFileSync(reportPath, report(results, used, ran, resultsPath));
     console.log(`Пересчитано: ${reportPath}`);
     return;
   }
@@ -265,11 +265,11 @@ async function main() {
     await sleep(delay);
   }
   fs.writeFileSync(resultsPath, results.map((r) => JSON.stringify(r)).join('\n') + '\n');
-  fs.writeFileSync(reportPath, report(results, model, started));
+  fs.writeFileSync(reportPath, report(results, model, started, resultsPath));
   console.log(`Готово: ${reportPath}`);
 }
 
-function report(rs: Result[], model: string, started: Date): string {
+function report(rs: Result[], model: string, started: Date, resultsFile: string): string {
   const ok = rs.filter((r) => !r.error);
   const L: string[] = [];
   const models = [...new Set(ok.map((r) => r.model))].join(', ');
@@ -278,7 +278,7 @@ function report(rs: Result[], model: string, started: Date): string {
     `Прогон ${started.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', dateStyle: 'short', timeStyle: 'short' })} по Москве, модель \`${model}\` (ответила как ${models || '—'}).`,
     `Случаев: ${rs.length}, без ответа API: ${rs.length - ok.length}. Дата в запросах зафиксирована: четверг 17.12.2026, Europe/Moscow.`,
     'Путь тот же, что в боте: Gemini с JSON-схемой и temperature 0, затем проверка `guardExtraction` (контакты и даты сверяются с текстом).',
-    'Разметка — `eval/cases.jsonl`, ответы по каждому случаю — `eval/results.jsonl`.',
+    `Разметка — \`eval/cases.jsonl\`, ответы по каждому случаю — \`${resultsFile}\`.`,
     '',
   );
 

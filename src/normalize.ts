@@ -79,6 +79,18 @@ function isRealDate(iso: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
 }
 
+const YEAR_SAID = /\b20\d\d\b|\d{1,2}[./]\d{1,2}[./]\d{2,4}|следующ[а-яё]*\s+год|через\s+год/i;
+
+/**
+ * A deadline more than ~10 months ahead although the customer named no year. Usually it is a day
+ * that has already passed this year («к 10 декабря» written on 17 December) and the model moved
+ * it to next year; the customer more likely made a slip, so the date is left empty.
+ */
+function farWithoutYear(iso: string, source: string, todayIso: string): boolean {
+  const days = (Date.parse(iso + 'T00:00:00Z') - Date.parse(todayIso + 'T00:00:00Z')) / 86_400_000;
+  return days > 300 && !YEAR_SAID.test(source);
+}
+
 export interface Guarded {
   data: Extraction;
   /** Values the model returned that are not supported by the source text; they were removed. */
@@ -87,7 +99,8 @@ export interface Guarded {
 
 /**
  * Deterministic checks after the model: normalize contacts and remove values the model could
- * not have taken from the text (a phone or e-mail that is not in the message, a past deadline).
+ * not have taken from the text (a phone or e-mail that is not in the message, a past deadline,
+ * a date moved to next year although no year was named).
  * `source` is everything the customer wrote (or the transcript of a voice message).
  */
 export function guardExtraction(ex: Extraction, source: string, todayIso: string): Guarded {
@@ -123,7 +136,8 @@ export function guardExtraction(ex: Extraction, source: string, todayIso: string
     }
   }
 
-  if (data.deadline_date && (!isRealDate(data.deadline_date) || data.deadline_date < todayIso)) {
+  const d = data.deadline_date;
+  if (d && (!isRealDate(d) || d < todayIso || farWithoutYear(d, source, todayIso))) {
     dropped.push(`deadline_date:${data.deadline_date}`);
     data.deadline_date = null;
   }
