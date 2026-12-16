@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Приём заявок с ИИ: Telegram → Gemini → Google Таблица</title>
+<meta name="description" content="Telegram-бот принимает заявки текстом и голосом, ИИ разбирает их по полям, уточняет недостающее и записывает в Google Таблицу.">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2430; --muted:#5b6472; --line:#e3e6eb; --accent:#2a7de1; --accent2:#1a9e6e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1a2029; --text:#e8ecf1; --muted:#9aa4b2; --line:#2a323d; --accent:#5aa2ff; --accent2:#37c08f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 920px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: clamp(26px, 4vw, 38px); line-height:1.2; margin:0 0 12px; }
+  h2 { font-size: 22px; margin: 44px 0 14px; }
+  p.lead { font-size: 18px; color: var(--muted); margin: 0 0 24px; max-width: 720px; }
+  .btns { display:flex; flex-wrap:wrap; gap:12px; }
+  .btn { display:inline-block; padding:12px 18px; border-radius:10px; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--text); background:var(--card); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .flow { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .step b { display:block; margin-bottom:6px; }
+  .step span { color:var(--muted); font-size:15px; }
+  ul { padding-left: 20px; } li { margin: 6px 0; }
+  table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-size:15px; }
+  th { color: var(--muted); font-weight:600; }
+  code { background: var(--card); border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size: 14px; }
+  .note { color: var(--muted); font-size: 14px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Приём заявок с ИИ: Telegram → Gemini → Google Таблица</h1>
+  <p class="lead">Клиент пишет боту как удобно — текстом или голосовым. ИИ разбирает сообщение по полям, задаёт уточняющий вопрос, если чего-то не хватает, показывает карточку на проверку и записывает заявку в Google Таблицу. Менеджер берёт её в работу кнопкой, клиент получает уведомление о статусе.</p>
+  <div class="btns">
+    <a class="btn primary" href="https://t.me/ai_intake_sheets_bot">Написать боту в Telegram</a>
+    <a class="btn" href="https://docs.google.com/spreadsheets/d/1UJtmiVjxlKXjYxWms9wUXDjZff1Yc5A3Yrlg1cAEz98/edit?usp=sharing">Таблица заявок</a>
+    <a class="btn" href="https://github.com/artashes1992/tg-ai-intake">Код на GitHub</a>
+  </div>
+
+  <h2>Как это работает</h2>
+  <div class="flow">
+    <div class="step"><b>1. Сообщение</b><span>Текст или голосовое до 2 минут. Пример: «20 пачек бумаги А4 и 2 картриджа HP 85A к пятнице, Казань, до 15 тысяч».</span></div>
+    <div class="step"><b>2. Разбор ИИ</b><span>Gemini возвращает JSON по схеме: тип обращения, товары и количество, бюджет, срок, город, контакты, срочность. Ответ проверяется (zod), контакты сверяются с исходным текстом.</span></div>
+    <div class="step"><b>3. Уточнение</b><span>Не хватает количества или номера заказа — бот спрашивает (не больше двух раз), потом просит контакт и показывает карточку.</span></div>
+    <div class="step"><b>4. Таблица и статусы</b><span>Заявка попадает в Google Таблицу. Кнопки менеджера: «В работу», «Закрыть», «Спам». Клиенту приходит уведомление.</span></div>
+  </div>
+
+  <h2>Что внутри</h2>
+  <ul>
+    <li>TypeScript, функции Vercel, Telegram Bot API через вебхук с секретом.</li>
+    <li>Gemini API: структурированный ответ по JSON-схеме, распознавание голосовых, резервная модель при перегрузке.</li>
+    <li>Google Sheets API через сервисный аккаунт: листы «Заявки», «Диалоги», «Журнал»; открытая копия с маскированными телефонами, почтой и фамилиями.</li>
+    <li>Если ИИ недоступен, заявка всё равно сохраняется с пометкой «нужна проверка», а менеджер получает исходное сообщение.</li>
+    <li>Защита: запись в таблицу без формул (RAW), лимит сообщений в час, проверка размера голосовых, повторные обновления Telegram отбрасываются.</li>
+  </ul>
+
+  <p class="note">В открытой таблице телефоны, почта и фамилии скрыты, но всё равно не отправляйте боту настоящие личные данные. Бот работает на бесплатном тарифе Gemini API: по его условиям Google может использовать отправленные данные для улучшения своих моделей.</p>
+
+  <footer>Код и инструкция по запуску — в <a href="https://github.com/artashes1992/tg-ai-intake">репозитории</a>.</footer>
+</main>
+</body>
+</html>
