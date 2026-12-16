@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findContacts, guardExtraction, looselyPresent, mergeExtraction, normalizeEmail, normalizePhone } from '../src/normalize.js';
+import { findContacts, guardExtraction, isCleanQuestion, looselyPresent, mergeExtraction, normalizeEmail, normalizePhone } from '../src/normalize.js';
+import { clarifyingQuestion } from '../src/texts.js';
 import { maskEmail, maskPhone, maskTelegram, maskText } from '../src/pii.js';
 import { maskName } from '../src/store.js';
 import { ex } from './helpers.js';
@@ -54,6 +55,22 @@ describe('проверка ответа модели', () => {
     expect(guardExtraction(ex({ deadline_date: '2026-12-01' }), 'x', today).data.deadline_date).toBeNull();
     expect(guardExtraction(ex({ deadline_date: '2026-02-30' }), 'x', today).data.deadline_date).toBeNull();
     expect(guardExtraction(ex({ deadline_date: '2026-12-25' }), 'x', today).data.deadline_date).toBe('2026-12-25');
+  });
+
+  it('битый уточняющий вопрос модели не доходит до клиента', () => {
+    // оба текста — настоящие ответы gemini-3.5-flash-lite из прогона eval
+    const glued =
+      'Укажите, пожалуйста, модель картриджей и необходимое количество в штукахсилуэт заказанных позиций желаете приобрести? Количество картриджей не указано, уточните его, пожалуйста.';
+    const looped = 'Уточните, пожалуйста, чем мы можем вам помочьогсудить заказ или ответить на вопросбъясните суть обращениящ?м вопросом';
+    for (const q of [glued, looped]) {
+      const { data, dropped } = guardExtraction(ex({ missing: ['quantity'], clarifying_question: q }), 'Нужны картриджи', today);
+      expect(data.clarifying_question).toBeNull();
+      expect(dropped[0]).toMatch(/^clarifying_question:/);
+      expect(clarifyingQuestion(data)).toBe('Сколько вам нужно? Напишите количество (штук, упаковок, метров).');
+    }
+    const fine = 'Уточните, пожалуйста, номер вашего заказа.';
+    expect(guardExtraction(ex({ missing: ['order_number'], clarifying_question: fine }), 'x', today).data.clarifying_question).toBe(fine);
+    expect(isCleanQuestion('Какое количество песка вам требуется?')).toBe(true);
   });
 
   it('имя в другом падеже считается найденным', () => {

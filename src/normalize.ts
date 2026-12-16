@@ -62,6 +62,18 @@ export function looselyPresent(value: string, source: string): boolean {
   return words.every((w) => src.includes(w.slice(0, Math.min(4, w.length - 1))));
 }
 
+/**
+ * The model's clarifying question goes to the customer as is, so it has to look like one short question.
+ * On the eval set the small model twice wrote broken text there (glued words, «?» inside words,
+ * several questions run together). Such a question is dropped and the bot asks a ready-made one.
+ */
+export function isCleanQuestion(q: string): boolean {
+  const t = q.trim();
+  if (t.length === 0 || t.length > 160) return false;
+  const marks = t.split('?').length - 1;
+  return marks === 0 || (marks === 1 && t.endsWith('?'));
+}
+
 function isRealDate(iso: string): boolean {
   const d = new Date(iso + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
@@ -118,6 +130,10 @@ export function guardExtraction(ex: Extraction, source: string, todayIso: string
   if (data.budget_rub !== null && data.budget_rub > 1e10) {
     dropped.push(`budget_rub:${data.budget_rub}`);
     data.budget_rub = null;
+  }
+  if (data.clarifying_question && !isCleanQuestion(data.clarifying_question)) {
+    dropped.push(`clarifying_question:${data.clarifying_question.slice(0, 80)}`);
+    data.clarifying_question = null;
   }
   data.items = data.items.filter((i) => i.name.trim().length > 0);
   return { data, dropped };
