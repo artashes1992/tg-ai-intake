@@ -30,3 +30,21 @@ export function maskText(text: string): string {
       return p ? maskPhone(p) : m;
     });
 }
+
+/**
+ * Hides the words of the client's name after the first one inside free text, inflected forms included
+ * («Смирнова» → «С.», «Смирновой» → «С.»), the same way maskName does in the «Клиент» column.
+ */
+export function maskNameIn(text: string, name: string | null): string {
+  if (!name) return text;
+  const [, ...rest] = name.trim().split(/\s+/);
+  let out = text;
+  for (const raw of rest) {
+    const word = raw.replace(/[^\p{L}-]/gu, '');
+    if (word.length < 3) continue;
+    const stem = word.slice(0, Math.max(3, word.length - 2)).replace(/[-]/g, '\\-');
+    out = out.replace(new RegExp(`(?<!\\p{L})${stem}[\\p{L}-]*`, 'giu'), `${word.charAt(0).toUpperCase()}.`);
+  }
+  return out;
+}
+

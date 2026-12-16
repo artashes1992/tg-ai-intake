@@ -11,7 +11,7 @@ import {
   type Status,
   type Urgency,
 } from './domain.js';
-import { maskEmail, maskPhone, maskTelegram, maskText } from './pii.js';
+import { maskEmail, maskNameIn, maskPhone, maskTelegram, maskText } from './pii.js';
 import type { Cell, SheetsClient } from './sheets.js';
 
 export interface LogEvent {
@@ -134,9 +134,9 @@ export function requestToRow(r: RequestRecord, mask: boolean): Cell[] {
     r.deadlineDate,
     r.deadlineText,
     r.orderNumber,
-    mask ? maskText(r.summary) : r.summary,
+    mask ? maskText(maskNameIn(r.summary, r.customerName)) : r.summary,
     r.source === 'voice' ? 'Telegram, голос' : 'Telegram, текст',
-    mask ? maskText(r.rawText) : r.rawText,
+    mask ? maskText(maskNameIn(r.rawText, r.customerName)) : r.rawText,
     r.needsReview,
     mask ? null : r.chatId,
   ];

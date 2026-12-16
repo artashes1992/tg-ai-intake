@@ -118,7 +118,7 @@ export function managerCard(r: RequestRecord): string {
   const head = [`${STATUS_ICON[r.status]} <b>Заявка №${r.id}</b>`, INTENT_RU[r.intent]];
   if (r.urgency === 'high') head.push('🔥 срочно');
   const lines = [head.join(' · ')];
-  const who = [r.customerName, r.company ? `(${r.company})` : null, r.city].filter(Boolean).join(', ');
+  const who = [r.customerName, r.company, r.city].filter(Boolean).join(', ');
   if (who) lines.push(e(who));
   const contacts = [
     r.phone ? `📞 ${e(formatPhone(r.phone))}` : null,

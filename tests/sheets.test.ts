@@ -41,6 +41,14 @@ describe('строки таблицы', () => {
     expect(row.at(-1)).toBeNull();
   });
 
+  it('фамилия скрыта и в свободном тексте, в том числе в другом падеже', () => {
+    const r = { ...REC, customerName: 'Ольга Смирнова', summary: 'Ольга Смирнова просит счёт', rawText: 'Передайте Смирновой, что жду' };
+    const row = requestToRow(r, true).join(' | ');
+    expect(row).toContain('Ольга С. просит счёт');
+    expect(row).toContain('Передайте С., что жду');
+    expect(row).not.toMatch(/Смирнов/);
+  });
+
   it('сессия → строка → сессия', () => {
     const s = { ...emptySession(501), state: 'awaiting_info' as const, draft: ex({ city: 'Тула' }), sourceText: 'a\nb', rounds: 1, rlCount: 3, lastUpdateId: 99 };
     expect(rowToSession(sessionToRow(s))).toEqual(s);
