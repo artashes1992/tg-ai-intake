@@ -11,6 +11,8 @@ Eval on 95 hand-labelled requests: request type 93 of 95, request fields 124 of 
 fields, "ask a clarifying question or not" 83 of 85 ([report](eval/report.md)). TypeScript, Vercel Functions,
 GitHub Actions CI. The bot and the rest of this README are in Russian.
 
+![Бот разбирает заявку: Telegram → Gemini → Google Таблица; качество разбора на 95 заявках](docs/cover.jpg)
+
 Клиент пишет в Telegram-бот как привык: одним сообщением, несколькими, текстом или голосом.
 Модель Gemini раскладывает обращение на поля: тип, позиции и количество, срок, бюджет, город, компания и контакты.
 Если чего-то не хватает, бот задаёт один короткий уточняющий вопрос.
