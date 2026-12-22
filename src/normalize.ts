@@ -1,4 +1,4 @@
-import type { Extraction } from './domain.js';
+import type { Extraction, Intent, MissingField } from './domain.js';
 
 const digitsOnly = (s: string) => s.replace(/\D/g, '');
 
@@ -100,7 +100,8 @@ export interface Guarded {
 /**
  * Deterministic checks after the model: normalize contacts and remove values the model could
  * not have taken from the text (a phone or e-mail that is not in the message, a past deadline,
- * a date moved to next year although no year was named).
+ * a date moved to next year although no year was named), and bring the list of what is missing
+ * in line with the prompt rules (`fixMissing`).
  * `source` is everything the customer wrote (or the transcript of a voice message).
  */
 export function guardExtraction(ex: Extraction, source: string, todayIso: string): Guarded {
@@ -145,12 +146,48 @@ export function guardExtraction(ex: Extraction, source: string, todayIso: string
     dropped.push(`budget_rub:${data.budget_rub}`);
     data.budget_rub = null;
   }
+  data.items = data.items.filter((i) => i.name.trim().length > 0);
+  const missing = fixMissing(data);
+  if (missing.join() !== data.missing.join()) {
+    for (const m of data.missing) if (!missing.includes(m)) dropped.push(`missing:${m}`);
+    data.missing = missing;
+    // the model's question was about the old list; the bot asks its own question about what is left
+    data.clarifying_question = null;
+  }
   if (data.clarifying_question && !isCleanQuestion(data.clarifying_question)) {
     dropped.push(`clarifying_question:${data.clarifying_question.slice(0, 80)}`);
     data.clarifying_question = null;
   }
-  data.items = data.items.filter((i) => i.name.trim().length > 0);
   return { data, dropped };
+}
+
+/** Which `missing` keys rule 14 of the prompt allows for each intent. An order number also makes sense for a question. */
+const MISSING_FOR: Record<MissingField, readonly Intent[]> = {
+  items: ['order', 'question'],
+  quantity: ['order'],
+  order_number: ['question', 'complaint', 'return'],
+  details: ['order', 'question', 'complaint', 'return', 'partnership', 'other'],
+};
+
+/**
+ * Brings `missing` in line with rule 14 of the prompt and with the fields the model filled; the bot asks a
+ * clarifying question only while `missing` is not empty. Found by the eval of qwen3.5:9b: the local model
+ * asked needless questions in 26 of 74 requests, e.g. what a complaint was about although it named the order.
+ * - A complaint or a return with an order number can be taken into work; without one, the number is what is missing.
+ * - Other intents keep only the keys allowed for them, without an order number already given
+ *   and without the quantity when every item has one.
+ */
+export function fixMissing(d: Extraction): MissingField[] {
+  if (d.intent === 'complaint' || d.intent === 'return') {
+    if (d.order_number) return [];
+    return [...new Set(d.missing.map((m): MissingField => (m === 'items' || m === 'quantity' ? 'order_number' : m)))];
+  }
+  return d.missing.filter(
+    (m) =>
+      MISSING_FOR[m].includes(d.intent) &&
+      !(m === 'order_number' && d.order_number) &&
+      !(m === 'quantity' && d.items.length > 0 && d.items.every((i) => i.quantity !== null)),
+  );
 }
 
 /** Merge a new extraction into the draft: new non-empty values win, old ones are kept otherwise. */

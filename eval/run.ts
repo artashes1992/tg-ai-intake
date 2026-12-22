@@ -4,6 +4,7 @@
  * The date is fixed (Thursday 2026-12-17, Europe/Moscow), so «к пятнице» always means 2026-12-18.
  *
  * Usage: npm run eval -- [--model gemini-3.5-flash-lite] [--delay 4000] [--limit 10] [--ids 5,88] [--tag -31]
+ *        npm run eval -- --provider openai --base-url http://127.0.0.1:11434/v1 --model qwen3.5:9b --reasoning none --delay 0 --tag -qwen
  *        npm run eval -- --rescore   (score the saved answers again after a label or check change)
  *
  * Labels (eval/cases.jsonl): intent is one value or a list of acceptable ones; a field that is not
@@ -11,7 +12,7 @@
  */
 import fs from 'node:fs';
 import type { Extraction } from '../src/domain.js';
-import { GeminiExtractor, LlmError } from '../src/llm.js';
+import { GeminiExtractor, LlmError, OpenAICompatExtractor, type Extractor } from '../src/llm.js';
 import { guardExtraction, normalizePhone } from '../src/normalize.js';
 import { clarifyingQuestion } from '../src/texts.js';
 import { loadEnv, need } from '../scripts/env.js';
@@ -190,7 +191,7 @@ function score(c: Case, call: Call, earlierDropped: string[] = []): Result {
   return r;
 }
 
-async function callModel(extractor: GeminiExtractor, c: Case): Promise<Call> {
+async function callModel(extractor: Extractor, c: Case): Promise<Call> {
   let error: string | null = null;
   const ranAt = new Date().toISOString();
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -215,7 +216,11 @@ async function main() {
     const i = args.indexOf(`--${k}`);
     return i >= 0 && args[i + 1] ? args[i + 1]! : d;
   };
-  const model = arg('model', process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite');
+  const provider = arg('provider', 'gemini');
+  if (provider !== 'gemini' && provider !== 'openai') throw new Error('--provider: gemini или openai');
+  const model =
+    arg('model', '') ||
+    (provider === 'openai' ? need('OPENAI_MODEL') : process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite');
   const delay = Number(arg('delay', '4000'));
   const limit = Number(arg('limit', '0'));
   const tag = arg('tag', '');
@@ -246,7 +251,7 @@ async function main() {
     const ran = new Date(results.map((r) => r.ranAt).sort()[0] ?? Date.now());
     const used = results.find((r) => r.model)?.model ?? model;
     fs.writeFileSync(resultsPath, results.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    fs.writeFileSync(reportPath, report(results, used, ran, resultsPath));
+    fs.writeFileSync(reportPath, report(results, used, ran, resultsPath, arg('note', '')));
     console.log(`Пересчитано: ${reportPath}`);
     return;
   }
@@ -254,7 +259,24 @@ async function main() {
   const ids = arg('ids', '');
   let cases = ids ? ids.split(',').map((x) => byId.get(Number(x))!).filter(Boolean) : all;
   if (limit > 0) cases = cases.slice(0, limit);
-  const extractor = new GeminiExtractor({ apiKey: need('GEMINI_API_KEY'), model, timeoutMs: 30_000 });
+  const extractor: Extractor =
+    provider === 'openai'
+      ? new OpenAICompatExtractor({
+          baseUrl: arg('base-url', process.env.OPENAI_BASE_URL?.trim() || 'http://127.0.0.1:11434/v1'),
+          apiKey: process.env.OPENAI_API_KEY?.trim() || null,
+          model,
+          reasoningEffort: arg('reasoning', process.env.OPENAI_REASONING_EFFORT?.trim() || '') || null,
+          // the first call also loads the model into memory
+          timeoutMs: 180_000,
+        })
+      : new GeminiExtractor({ apiKey: need('GEMINI_API_KEY'), model, timeoutMs: 30_000 });
+  if (provider === 'openai') {
+    // A local model is loaded into memory on the first request: do that before the clock starts.
+    const t = Date.now();
+    await extractor.extract({ text: 'Нужно 2 кг кофе', now: NOW, timeZone: 'Europe/Moscow' }).catch(() => {});
+    console.log(`Прогрев модели: ${Date.now() - t} мс`);
+  }
+  const note = arg('note', '');
   const results: Result[] = [];
   const started = new Date();
   for (const c of cases) {
@@ -265,11 +287,11 @@ async function main() {
     await sleep(delay);
   }
   fs.writeFileSync(resultsPath, results.map((r) => JSON.stringify(r)).join('\n') + '\n');
-  fs.writeFileSync(reportPath, report(results, model, started, resultsPath));
+  fs.writeFileSync(reportPath, report(results, model, started, resultsPath, note));
   console.log(`Готово: ${reportPath}`);
 }
 
-function report(rs: Result[], model: string, started: Date, resultsFile: string): string {
+function report(rs: Result[], model: string, started: Date, resultsFile: string, note = ''): string {
   const ok = rs.filter((r) => !r.error);
   const L: string[] = [];
   const models = [...new Set(ok.map((r) => r.model))].join(', ');
@@ -277,8 +299,9 @@ function report(rs: Result[], model: string, started: Date, resultsFile: string)
   L.push(
     `Прогон ${started.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', dateStyle: 'short', timeStyle: 'short' })} по Москве, модель \`${model}\` (ответила как ${models || '—'}).`,
     `Случаев: ${rs.length}, без ответа API: ${rs.length - ok.length}. Дата в запросах зафиксирована: четверг 17.12.2026, Europe/Moscow.`,
-    'Путь тот же, что в боте: Gemini с JSON-схемой и temperature 0, затем проверка `guardExtraction` (контакты и даты сверяются с текстом).',
+    `Путь тот же, что в боте: ${/^gemini/.test(model) ? 'Gemini' : 'OpenAI-совместимый API (локальная модель)'} с JSON-схемой и temperature 0, затем проверка \`guardExtraction\` (контакты и даты сверяются с текстом, список недостающего — с правилами промпта).`,
     `Разметка — \`eval/cases.jsonl\`, ответы по каждому случаю — \`${resultsFile}\`.`,
+    ...(note ? [note] : []),
     '',
   );
 

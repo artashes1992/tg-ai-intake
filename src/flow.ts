@@ -125,7 +125,7 @@ export class IntakeBot {
     if (audio) return this.onVoice(m, from, s, audio);
     const text = (m.text ?? m.caption ?? '').trim();
     if (!text) {
-      await this.send(chatId, T.unsupported);
+      await this.send(chatId, this.voiceOn() ? T.unsupported : T.unsupportedTextOnly);
       return;
     }
     if (s.state === 'awaiting_contact' && s.draft) {
@@ -156,7 +156,9 @@ export class IntakeBot {
     const cmd = (text.split(/[\s@]/)[0] ?? '').toLowerCase();
     if (cmd === '/start' || cmd === '/help') {
       if (cmd === '/start') resetDialog(s);
-      await this.send(chatId, greeting(this.d.config), { replyMarkup: { remove_keyboard: true } });
+      await this.send(chatId, greeting({ ...this.d.config, voice: this.voiceOn() }), {
+        replyMarkup: { remove_keyboard: true },
+      });
       return;
     }
     if (cmd === '/status') {
@@ -183,8 +185,17 @@ export class IntakeBot {
     return this.proceed(chatId, from, s);
   }
 
+  /** A text-only model (a local one) cannot hear voice notes. */
+  private voiceOn(): boolean {
+    return this.d.extractor.acceptsAudio !== false;
+  }
+
   private async onVoice(m: TgMessage, from: TgUser, s: Session, f: TgFileRef): Promise<void> {
     const chatId = m.chat.id;
+    if (!this.voiceOn()) {
+      await this.send(chatId, T.voiceOff);
+      return;
+    }
     const max = this.d.config.maxVoiceSeconds;
     if ((f.duration ?? 0) > max || (f.file_size ?? 0) > 15 * 1024 * 1024) {
       await this.send(chatId, T.voiceTooLong(max));

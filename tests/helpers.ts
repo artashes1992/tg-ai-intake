@@ -27,6 +27,7 @@ export function ex(p: Partial<Extraction> = {}): Extraction {
 
 export class FakeExtractor implements Extractor {
   calls: ExtractInput[] = [];
+  acceptsAudio?: boolean;
   constructor(public queue: (Extraction | Error)[] = []) {}
   async extract(input: ExtractInput): Promise<ExtractOutput> {
     this.calls.push(input);

@@ -173,11 +173,19 @@ export function fallbackAcceptedText(id: number): string {
   return `✅ Заявка №${id} принята. Менеджер прочитает её и свяжется с вами.\n\nСтатус можно посмотреть командой /status.`;
 }
 
-export function greeting(opts: { companyName: string; showManagerView: boolean; publicSheetUrl: string | null }): string {
+export function greeting(opts: {
+  companyName: string;
+  showManagerView: boolean;
+  publicSheetUrl: string | null;
+  /** false when the model takes text only (a local model). */
+  voice?: boolean;
+}): string {
   const lines = [
     `Здравствуйте! Это бот для заявок: ${e(opts.companyName)}.`,
     '',
-    'Напишите, что вам нужно, текстом или голосовым сообщением — как удобно. Например:',
+    opts.voice === false
+      ? 'Напишите, что вам нужно. Например:'
+      : 'Напишите, что вам нужно, текстом или голосовым сообщением — как удобно. Например:',
     '<i>«Нужно 20 пачек бумаги А4 и 2 картриджа HP 85A к пятнице, доставка в Казань, бюджет до 15 тысяч»</i>',
     '',
     'Я разберу сообщение, уточню, если чего-то не хватает, покажу заявку на проверку и передам менеджеру.',
@@ -211,6 +219,8 @@ export const T = {
   rateLimited: (min: number) => `Слишком много сообщений подряд. Попробуйте, пожалуйста, через ${min} мин.`,
   voiceTooLong: (sec: number) => `Голосовое длиннее ${Math.round(sec / 60)} мин. Запишите покороче или напишите текстом.`,
   unsupported: 'Я понимаю текст и голосовые сообщения. Опишите, пожалуйста, заявку словами.',
+  unsupportedTextOnly: 'Я понимаю только текст. Опишите, пожалуйста, заявку словами.',
+  voiceOff: 'Голосовые сообщения здесь не распознаются. Напишите, пожалуйста, заявку текстом.',
   noRequests: 'У вас пока нет заявок.',
   staleButton: 'Эта заявка уже отправлена или отменена.',
   notAllowed: 'Эта кнопка для менеджера.',

@@ -188,6 +188,18 @@ describe('голосовые', () => {
     expect(tg.last().html).toContain('длиннее');
     expect(llm.calls).toHaveLength(0);
   });
+
+  it('модель только для текста: голосовое не уходит в модель, клиента просят написать', async () => {
+    llm.acceptsAudio = false;
+    await bot.handleUpdate(messageUpdate({ voice: { file_id: 'f4', duration: 5 } }));
+    expect(tg.last().html).toContain('не распознаются');
+    expect(llm.calls).toHaveLength(0);
+    expect(store.requests).toHaveLength(0);
+
+    await bot.handleUpdate(textUpdate('/start'));
+    expect(tg.last().html).toContain('Напишите, что вам нужно.');
+    expect(tg.last().html).not.toContain('голосов');
+  });
 });
 
 describe('если модель недоступна', () => {

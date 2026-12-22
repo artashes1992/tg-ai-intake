@@ -78,8 +78,50 @@ describe('проверка ответа модели', () => {
       expect(clarifyingQuestion(data)).toBe('Сколько вам нужно? Напишите количество (штук, упаковок, метров).');
     }
     const fine = 'Уточните, пожалуйста, номер вашего заказа.';
-    expect(guardExtraction(ex({ missing: ['order_number'], clarifying_question: fine }), 'x', today).data.clarifying_question).toBe(fine);
+    expect(guardExtraction(ex({ intent: 'complaint', missing: ['order_number'], clarifying_question: fine }), 'x', today).data.clarifying_question).toBe(fine);
     expect(isCleanQuestion('Какое количество песка вам требуется?')).toBe(true);
+  });
+
+  it('список недостающего сверяется с правилами промпта', () => {
+    // настоящие ответы qwen3.5:9b из прогона eval: из-за них бот задал бы лишний вопрос
+    const late = guardExtraction(
+      ex({
+        intent: 'complaint',
+        order_number: 'A-1043',
+        items: [{ name: 'Заказ A-1043', quantity: null, unit: null }],
+        missing: ['items'],
+        clarifying_question: 'Подскажите, пожалуйста, какой именно товар или услуга были в заказе A-1043?',
+      }),
+      'Третий день жду доставку, заказ A-1043, обещали вчера. Безобразие!',
+      today,
+    );
+    expect(late.data.missing).toEqual([]);
+    expect(late.data.clarifying_question).toBeNull();
+    expect(late.dropped).toEqual(['missing:items']);
+
+    const pizza = guardExtraction(
+      ex({
+        intent: 'complaint',
+        missing: ['items'],
+        clarifying_question: 'Подскажите, пожалуйста, какой именно заказ (номер заказа или название блюда) вы получили?',
+      }),
+      'Пицца приехала холодная, вообще не вкусно',
+      today,
+    );
+    expect(pizza.data.missing).toEqual(['order_number']);
+    expect(clarifyingQuestion(pizza.data)).toBe('Подскажите, пожалуйста, номер заказа, чтобы мы быстрее его нашли.');
+
+    const missing = (p: Parameters<typeof ex>[0]) => guardExtraction(ex(p), 'x', today).data.missing;
+    expect(missing({ intent: 'question', items: [{ name: 'цемент М400', quantity: null, unit: null }], missing: ['quantity'] })).toEqual([]);
+    expect(missing({ intent: 'partnership', missing: ['items'] })).toEqual([]);
+    expect(missing({ items: [{ name: 'Стулья', quantity: 12, unit: 'шт' }], missing: ['quantity'] })).toEqual([]);
+    expect(missing({ intent: 'question', order_number: '123', missing: ['order_number'] })).toEqual([]);
+    expect(missing({ intent: 'question', missing: ['order_number'] })).toEqual(['order_number']);
+    // что остаётся как было: товар не назван, количества нет, сообщение слишком общее
+    expect(missing({ missing: ['items'] })).toEqual(['items']);
+    expect(missing({ items: [{ name: 'Бумага', quantity: null, unit: null }], missing: ['quantity'] })).toEqual(['quantity']);
+    expect(missing({ intent: 'other', missing: ['details'] })).toEqual(['details']);
+    expect(missing({ intent: 'return', missing: ['order_number', 'items'] })).toEqual(['order_number']);
   });
 
   it('имя в другом падеже считается найденным', () => {
