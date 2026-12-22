@@ -2,6 +2,15 @@
 
 [![CI](https://github.com/artashes1992/tg-ai-intake/actions/workflows/ci.yml/badge.svg)](https://github.com/artashes1992/tg-ai-intake/actions/workflows/ci.yml)
 
+**In English.** A Telegram bot that turns customer messages, typed or voice (up to 2 minutes), into structured requests
+in a Google Sheet. Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the fallback) fills a JSON schema that
+is checked with zod: request type, items and quantities, deadline, budget, city, company and contacts. If something is
+missing, the bot asks at most two short clarifying questions, then shows the customer a confirmation card. The request
+lands in the sheet with a status; the manager changes it with buttons in Telegram and the customer gets a notification.
+Eval on 95 hand-labelled requests: request type 93 of 95, request fields 124 of 124, a made-up value in 1 of 627 empty
+fields, "ask a clarifying question or not" 83 of 85 ([report](eval/report.md)). TypeScript, Vercel Functions,
+GitHub Actions CI. The bot and the rest of this README are in Russian.
+
 Клиент пишет в Telegram-бот как привык: одним сообщением, несколькими, текстом или голосом.
 Модель Gemini раскладывает обращение на поля: тип, позиции и количество, срок, бюджет, город, компания и контакты.
 Если чего-то не хватает, бот задаёт один короткий уточняющий вопрос.
